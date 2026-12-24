@@ -22,4 +22,6 @@ Tests need a throwaway database (they TRUNCATE tables):
     pip install -r requirements-dev.txt
     pytest
 
+<img width="523" height="291" alt="image" src="https://github.com/user-attachments/assets/f502959d-d685-4383-8724-4e4bf2275c91" />
+
 Study guide: docs/LAYER1.md. Plan: docs/PLAN.md.
