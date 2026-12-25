@@ -36,9 +36,20 @@ services:
       DATABASE_URL: postgresql://postgres:postgres@postgres:5432/payments
     depends_on:
       postgres: { condition: service_healthy }
+  ledger:
+    build: .
+    command: ["python", "-m", "app.consumer"]
+    restart: on-failure
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/payments
+      KAFKA_BOOTSTRAP: kafka:9092
+    depends_on:
+      postgres: { condition: service_healthy }
+      kafka: { condition: service_healthy }
   relay:
     build: .
     command: ["python", "-m", "app.relay"]
+    restart: on-failure
     environment:
       DATABASE_URL: postgresql://postgres:postgres@postgres:5432/payments
       KAFKA_BOOTSTRAP: kafka:9092

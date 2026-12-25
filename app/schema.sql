@@ -34,3 +34,41 @@ CREATE TABLE IF NOT EXISTS outbox (
     published_at TIMESTAMPTZ
 );
 CREATE INDEX IF NOT EXISTS outbox_unpublished ON outbox (id) WHERE published_at IS NULL;
+
+-- Layer 2: ledger
+ALTER TABLE payments ADD COLUMN IF NOT EXISTS failure_reason TEXT;
+
+CREATE TABLE IF NOT EXISTS accounts (
+    id            TEXT    PRIMARY KEY,
+    balance_minor BIGINT  NOT NULL CHECK (balance_minor >= 0),   -- last line of defence
+    currency      CHAR(3) NOT NULL
+);
+
+-- Two rows per successful payment: a debit (negative) and a credit (positive).
+CREATE TABLE IF NOT EXISTS ledger_entries (
+    id           BIGSERIAL   PRIMARY KEY,
+    payment_id   UUID        NOT NULL REFERENCES payments (id),
+    account_id   TEXT        NOT NULL REFERENCES accounts (id),
+    amount_minor BIGINT      NOT NULL CHECK (amount_minor <> 0),
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (payment_id, account_id)
+);
+
+CREATE TABLE IF NOT EXISTS processed_events (
+    event_id     UUID        PRIMARY KEY,
+    processed_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS dead_letters (
+    id         BIGSERIAL   PRIMARY KEY,
+    topic      TEXT        NOT NULL,
+    payload    TEXT        NOT NULL,   -- raw text, because it may not be valid JSON
+    error      TEXT        NOT NULL,
+    attempts   INT         NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Demo balances for local development only (paise).
+INSERT INTO accounts (id, balance_minor, currency) VALUES
+    ('alice', 100000, 'INR'), ('bob', 0, 'INR'), ('aliya', 100000, 'INR'), ('barbie', 0, 'INR')
+ON CONFLICT DO NOTHING;
