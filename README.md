@@ -1,30 +1,36 @@
-# Payments Platform (layer 1 of the build)
+Layer 1: Payment API
 
-    docker compose up --build
+In one line: accept a payment safely, never create it twice, and never lose its event.
 
-    curl -i -X POST localhost:8000/payments \
-      -H 'Content-Type: application/json' \
-      -H 'Idempotency-Key: order-1001' -H 'X-Client-Id: shop-1' \
-      -d '{"order_id":"ORD-1","payer_account":"alice","payee_account":"bob","amount_minor":5000,"currency":"INR"}'
+Stack: FastAPI, PostgreSQL, Kafka, Docker Compose
 
-Run the curl twice: same id, and `idempotent-replayed: true` the second time.
-
-Watch the event arrive:
-
-    docker compose exec kafka /opt/kafka/bin/kafka-console-consumer.sh \
-      --bootstrap-server localhost:9092 --topic payments.created --from-beginning
-
-Tests need a throwaway database (they TRUNCATE tables):
-
-    docker compose up -d postgres
-    docker compose exec postgres createdb -U postgres payments_test
-    python -m venv .venv && source .venv/bin/activate    # Windows: .venv\Scripts\activate
-    pip install -r requirements-dev.txt
-    pytest
-
-<img width="523" height="291" alt="image" src="https://github.com/user-attachments/assets/f502959d-d685-4383-8724-4e4bf2275c91" />
-<img width="415" height="410" alt="image" src="https://github.com/user-attachments/assets/473fece8-167b-4729-b504-05fa07d4fabd" />
-<img width="406" height="296" alt="image" src="https://github.com/user-attachments/assets/758b62c9-5a36-4e3b-9dfc-0f51ca828942" />
-
-
-Study guide: docs/LAYER1.md. Plan: docs/PLAN.md.
+Flow
+Client -> API -> PostgreSQL (payments + idempotency_keys + outbox)
+                      |
+                    Relay -> Kafka (topic: payments.created)
+Client sends POST /payments.
+API saves all three rows in one transaction and returns PENDING.
+Relay finds outbox rows where published_at is NULL.
+Relay sends each to Kafka, then fills published_at.
+Key concepts
+Term	Simple meaning	In this project
+Idempotency	Repeating a request does not repeat the payment	Idempotency-Key header
+Atomic transaction	All saved, or nothing	three tables together
+Dual-write problem	Database and Kafka can't be saved in one simple step	why we need an outbox
+Transactional outbox	Save the event in the database first, send it later	outbox table
+Polling publisher	Keeps checking for unsent events	relay.py
+Row locking	Stops two relays taking the same row	FOR UPDATE SKIP LOCKED
+At-least-once delivery	An event can arrive more than once	consumer must skip duplicates
+Asynchronous processing	Reply now, finish later	status starts as PENDING
+Request rules
+Request	Response
+New payment	201
+Same key, same body	201, saved first response
+Same key, different body	422
+New key, same order ID (same client)	409
+When something fails
+Failure	What happens
+Kafka goes down while relay is running	attempts increases, event waits in outbox
+Kafka is down when relay starts	relay crashes, attempts unchanged
+Relay is stopped	event waits in outbox
+Relay crashes after sending, before marking	event is sent again
