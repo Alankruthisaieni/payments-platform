@@ -1,17 +1,14 @@
 Layer 1: Payment API
-
 In one line: accept a payment safely, never create it twice, and never lose its event.
-
 Stack: FastAPI, PostgreSQL, Kafka, Docker Compose
-
 Flow
 Client -> API -> PostgreSQL (payments + idempotency_keys + outbox)
                       |
                     Relay -> Kafka (topic: payments.created)
-Client sends POST /payments.
-API saves all three rows in one transaction and returns PENDING.
-Relay finds outbox rows where published_at is NULL.
-Relay sends each to Kafka, then fills published_at.
+1.	Client sends POST /payments.
+2.	API saves all three rows in one transaction and returns PENDING.
+3.	Relay finds outbox rows where published_at is NULL.
+4.	Relay sends each to Kafka, then fills published_at.
 Key concepts
 Term	Simple meaning	In this project
 Idempotency	Repeating a request does not repeat the payment	Idempotency-Key header
@@ -34,3 +31,4 @@ Kafka goes down while relay is running	attempts increases, event waits in outbox
 Kafka is down when relay starts	relay crashes, attempts unchanged
 Relay is stopped	event waits in outbox
 Relay crashes after sending, before marking	event is sent again
+
