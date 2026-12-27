@@ -5,3 +5,5 @@ psycopg-pool
 pydantic-settings
 kafka-python
 mcp>=2,<3
+langgraph>=1,<2
+langchain-google-genai>=4,<5

@@ -71,3 +71,19 @@ flowchart LR
 ```
 
 Summary: [docs/LAYER3-SUMMARY.md](docs/LAYER3-SUMMARY.md)
+
+### Layer 4: AI on-call agent and runbook search
+
+```mermaid
+flowchart TD
+    Q[Question] --> C["check (code)<br/>payment status and failure history"]
+    C -->|unknown payment ID| E[Answer]
+    C -->|otherwise| M["model (Gemini)"]
+    M -->|tool requested| T["tools (MCP, read-only)"]
+    T --> M
+    M -->|no tool requested| E
+    T -->|search_runbooks| V[("pgvector: runbooks")]
+    R["runbooks/*.md"] -.->|app.runbooks indexes| V
+```
+
+Summary: [docs/LAYER4-SUMMARY.md](docs/LAYER4-SUMMARY.md)

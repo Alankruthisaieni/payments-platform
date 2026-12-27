@@ -8,6 +8,7 @@ from psycopg_pool import ConnectionPool
 
 from app.config import settings
 from app.payments import TOPIC
+from app.runbooks import embed, search_sql
 
 GROUP = "ledger"
 mcp = MCPServer("payments-oncall")
@@ -57,7 +58,10 @@ def get_ledger_entries(payment_id: UUID) -> list[dict]:
 
 @mcp.tool()
 def get_outbox_backlog() -> dict:
-    """Events not yet sent to Kafka. A growing backlog points to the relay or Kafka."""
+    """Events not yet sent to Kafka. A growing backlog points to the relay or Kafka.
+
+    unpublished = 0 is normal: every event has been sent. It says nothing about the ledger.
+    """
     return query(
         "SELECT count(*) AS unpublished, min(created_at) AS oldest_created_at, "
         "coalesce(max(attempts), 0) AS max_attempts, "
@@ -108,6 +112,18 @@ def get_consumer_lag() -> dict:
     finally:
         if consumer is not None:
             consumer.close()
+
+@mcp.tool()
+def search_runbooks(problem: str) -> list[dict]:
+    """The team's fix-it notes closest to a problem. Call it after you know the cause.
+
+    Describe the symptoms in a short sentence, without payment IDs.
+    """
+    try:
+        vector = embed(f"task: search result | query: {problem}")
+        return query(search_sql(), (vector, vector, 2))
+    except Exception as exc:  # noqa: BLE001 - the agent can still report the cause
+        return [{"error": f"runbook search failed (indexed yet?): {exc}"}]
 
 
 if __name__ == "__main__":

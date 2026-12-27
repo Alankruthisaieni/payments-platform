@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: postgres:16
+    image: pgvector/pgvector:pg16-trixie # PostgreSQL 16 with the vector extension
     environment: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: payments }
     ports: ["127.0.0.1:5433:5432"]
     healthcheck:
@@ -53,6 +53,18 @@ services:
     environment:
       DATABASE_URL: postgresql://postgres:postgres@postgres:5432/payments
       KAFKA_BOOTSTRAP: kafka:9092
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-} # for search_runbooks
+    depends_on:
+      postgres: { condition: service_healthy }
+  agent:
+    build: .
+    command: ["python", "-m", "app.agent"]
+    profiles: ["tools"]
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/payments
+      KAFKA_BOOTSTRAP: kafka:9092
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-} # read from the .env file
+      GEMINI_MODEL: ${GEMINI_MODEL:-}
     depends_on:
       postgres: { condition: service_healthy }
   relay:
