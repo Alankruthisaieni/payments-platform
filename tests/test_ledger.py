@@ -143,3 +143,32 @@ def test_concurrent_payments_never_overdraw(client, pool):
     assert outcomes.count("SUCCEEDED") == 3 and outcomes.count("REJECTED") == 7
     assert balance(pool, "alice") == 10000
     assert query(pool, "SELECT sum(amount_minor) AS s FROM ledger_entries")[0]["s"] == 0
+
+
+def test_failure_midway_rolls_everything_back(client, pool):
+    raw = make_event(client, pool)
+    # Make Bob's ledger entry fail, after Alice has already been debited.
+    with pool.connection() as conn:
+        conn.execute(
+            "CREATE FUNCTION fail_bob() RETURNS trigger LANGUAGE plpgsql AS "
+            "$$ BEGIN RAISE EXCEPTION 'boom'; END $$"
+        )
+        conn.execute(
+            "CREATE TRIGGER fail_bob BEFORE INSERT ON ledger_entries "
+            "FOR EACH ROW WHEN (NEW.account_id = 'bob') EXECUTE FUNCTION fail_bob()"
+        )
+    try:
+        with pytest.raises(psycopg.errors.RaiseException):
+            consumer.process_payment(pool, *consumer.parse(raw))
+        assert (balance(pool, "alice"), balance(pool, "bob")) == (100000, 0)
+        assert query(pool, "SELECT * FROM ledger_entries") == []
+        assert query(pool, "SELECT * FROM processed_events") == []
+        assert status(pool)["status"] == "PENDING"
+    finally:
+        with pool.connection() as conn:
+            conn.execute("DROP TRIGGER fail_bob ON ledger_entries")
+            conn.execute("DROP FUNCTION fail_bob()")
+
+    # Nothing was saved, so trying the same event again works.
+    assert consumer.handle(pool, raw) == "SUCCEEDED"
+    assert (balance(pool, "alice"), balance(pool, "bob")) == (95000, 5000)

@@ -57,3 +57,17 @@ flowchart TD
 Unexpected errors are retried with backoff and go to `dead_letters` after 5 tries. An unknown payment goes there at once. If the database is down, the offset is not committed and the message is read again.
 
 Summary: [docs/LAYER2-SUMMARY.md](docs/LAYER2-SUMMARY.md)
+
+### Layer 3: Read-only MCP tools
+
+```mermaid
+flowchart LR
+    U[On-call engineer] --> C["MCP client<br/>mcp_try.py (AI agent in layer 4)"]
+    C -->|stdio| S["MCP server<br/>mcp_server.py"]
+    S -->|read-only queries| DB[("PostgreSQL")]
+    S -->|offsets and lag| K[["Kafka"]]
+    F[faults.py] -.->|break on purpose| DB
+    F -.->|bad message| K
+```
+
+Summary: [docs/LAYER3-SUMMARY.md](docs/LAYER3-SUMMARY.md)
