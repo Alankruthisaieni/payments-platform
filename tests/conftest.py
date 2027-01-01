@@ -9,6 +9,10 @@ from app.db import init_schema
 settings.database_url = os.getenv(
     "TEST_DATABASE_URL", "postgresql://postgres:postgres@localhost:5432/payments_test"
 )
+settings.api_keys = (
+    "test-shop1:shop-1:client,test-shop2:shop-2:client,test-operator:olga:operator,"
+    "test-approver:arun:approver,test-approver2:meera:approver"
+)
 
 
 @pytest.fixture
@@ -20,7 +24,7 @@ def client():
             # Wipes data: only ever point TEST_DATABASE_URL at a throwaway database.
             conn.execute(
                 "TRUNCATE payments, idempotency_keys, outbox, accounts, ledger_entries, "
-                "processed_events, dead_letters"
+                "processed_events, dead_letters, replay_requests, audit_log"
             )
         init_schema(app.state.pool)  # puts the demo account balances back
         yield c

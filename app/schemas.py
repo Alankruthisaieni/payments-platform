@@ -21,6 +21,13 @@ class PaymentRequest(BaseModel):
         return self
 
 
+class ReplayRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    payment_id: UUID
+    reason: str = Field(min_length=5, max_length=500)
+
+
 class PaymentResponse(PaymentRequest):
     id: UUID
     status: str

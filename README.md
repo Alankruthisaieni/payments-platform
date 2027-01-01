@@ -2,7 +2,7 @@
 
     curl -i -X POST localhost:8000/payments \
       -H 'Content-Type: application/json' \
-      -H 'Idempotency-Key: order-1001' -H 'X-Client-Id: shop-1' \
+      -H 'Idempotency-Key: order-1001' -H 'X-API-Key: demo-shop1' \
       -d '{"order_id":"ORD-1","payer_account":"alice","payee_account":"bob","amount_minor":5000,"currency":"INR"}'
 
 Run the curl twice: same id, and `idempotent-replayed: true` the second time.
@@ -87,3 +87,19 @@ flowchart TD
 ```
 
 Summary: [docs/LAYER4-SUMMARY.md](docs/LAYER4-SUMMARY.md)
+
+### Layer 5: Guardrails, approval and audit
+
+```mermaid
+flowchart TD
+    G["AI agent<br/>(operator key)"] -->|"POST /replays, only when asked"| A[FastAPI]
+    H[Operator] -->|POST /replays| A
+    P[Approver] -->|approve or reject| A
+    A --> K{"API key, role and<br/>payment checks pass?"}
+    K -->|no| X[Refused]
+    K -->|request| W[("replay_requests: WAITING")]
+    K -->|"approved by a second identity"| O[("outbox: send event again")]
+    A -->|"requests, decisions, refusals"| L[("audit_log<br/>hash chain")]
+```
+
+Summary: [docs/LAYER5-SUMMARY.md](docs/LAYER5-SUMMARY.md)

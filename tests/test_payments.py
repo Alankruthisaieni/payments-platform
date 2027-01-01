@@ -7,7 +7,7 @@ from app.relay import relay_once
 from app.schemas import PaymentRequest
 
 BODY = {"order_id": "ORD-1", "payer_account": "alice", "payee_account": "bob", "amount_minor": 5000, "currency": "INR"}
-HEADERS = {"Idempotency-Key": "key-00000001", "X-Client-Id": "shop-1"}
+HEADERS = {"Idempotency-Key": "key-00000001", "X-API-Key": "test-shop1"}
 
 
 def count(pool, table):
@@ -49,8 +49,8 @@ def test_invalid_input(client, bad):
 
 def test_other_client_cannot_read_payment(client):
     pid = client.post("/payments", json=BODY, headers=HEADERS).json()["id"]
-    assert client.get(f"/payments/{pid}", headers={"X-Client-Id": "shop-1"}).status_code == 200
-    assert client.get(f"/payments/{pid}", headers={"X-Client-Id": "shop-2"}).status_code == 404
+    assert client.get(f"/payments/{pid}", headers={"X-API-Key": "test-shop1"}).status_code == 200
+    assert client.get(f"/payments/{pid}", headers={"X-API-Key": "test-shop2"}).status_code == 404
 
 
 def test_failure_midway_rolls_everything_back(client, pool, monkeypatch):
@@ -108,7 +108,7 @@ def test_same_order_with_new_key_is_rejected(client, pool):
 
 def test_two_clients_can_use_the_same_order_id(client):
     first = client.post("/payments", json=BODY, headers=HEADERS)
-    second = client.post("/payments", json=BODY, headers={**HEADERS, "X-Client-Id": "shop-2"})
+    second = client.post("/payments", json=BODY, headers={**HEADERS, "X-API-Key": "test-shop2"})
     assert first.status_code == second.status_code == 201
 
 

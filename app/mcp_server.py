@@ -125,6 +125,47 @@ def search_runbooks(problem: str) -> list[dict]:
     except Exception as exc:  # noqa: BLE001 - the agent can still report the cause
         return [{"error": f"runbook search failed (indexed yet?): {exc}"}]
 
+def compare_windows(table: str, group_by: str, condition: str, minutes: int) -> dict:
+    """Count rows in the last `minutes` and in the window before it, per group.
+
+    A spike is decided here in code: at least 3 now, and at least double the window before.
+    """
+    minutes = max(1, min(minutes, 1440))
+    groups = query(  # table, group_by and condition are fixed text from this file, never input
+        f"SELECT {group_by} AS name, "
+        "count(*) FILTER (WHERE created_at >= now() - make_interval(mins => %s)) AS now_count, "
+        "count(*) FILTER (WHERE created_at < now() - make_interval(mins => %s)) AS before_count "
+        f"FROM {table} WHERE {condition} AND created_at >= now() - make_interval(mins => %s) "
+        "GROUP BY 1 ORDER BY 2 DESC, 3 DESC LIMIT 10",
+        (minutes, minutes, minutes * 2),
+    )
+    now = sum(g["now_count"] for g in groups)
+    before = sum(g["before_count"] for g in groups)
+    return {
+        "window_minutes": minutes,
+        "count_now": now,
+        "count_previous_window": before,
+        "spike": now >= 3 and now >= 2 * before,
+        "top_groups": groups,
+    }
+
+
+@mcp.tool()
+def get_rejection_stats(minutes: int = 60) -> dict:
+    """Rejected payments by reason, compared with the window before. Use for rejection spikes.
+
+    Payments are counted by the time they were created.
+    """
+    return compare_windows(
+        "payments", "coalesce(failure_reason, 'unknown')", "status = 'REJECTED'", minutes
+    )
+
+
+@mcp.tool()
+def get_dead_letter_stats(minutes: int = 60) -> dict:
+    """Dead letters by error, compared with the window before. Use for dead-letter growth."""
+    return compare_windows("dead_letters", "left(error, 120)", "true", minutes)
+
 
 if __name__ == "__main__":
     mcp.run()  # talks over stdin/stdout

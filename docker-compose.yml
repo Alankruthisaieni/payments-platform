@@ -34,6 +34,8 @@ services:
     ports: ["127.0.0.1:8000:8000"]
     environment:
       DATABASE_URL: postgresql://postgres:postgres@postgres:5432/payments
+      # Demo keys for local use only, as key:name:role
+      API_KEYS: ${API_KEYS:-demo-shop1:shop-1:client,demo-shop2:shop-2:client,demo-operator:olga:operator,demo-approver:arun:approver,demo-agent:oncall-agent:operator}
     depends_on:
       postgres: { condition: service_healthy }
   ledger:
@@ -65,8 +67,11 @@ services:
       KAFKA_BOOTSTRAP: kafka:9092
       GEMINI_API_KEY: ${GEMINI_API_KEY:-} # read from the .env file
       GEMINI_MODEL: ${GEMINI_MODEL:-}
+      API_URL: http://api:8000
+      AGENT_API_KEY: ${AGENT_API_KEY:-demo-agent} # operator role: can request, cannot approve
     depends_on:
       postgres: { condition: service_healthy }
+      api: { condition: service_started }
   relay:
     build: .
     command: ["python", "-m", "app.relay"]

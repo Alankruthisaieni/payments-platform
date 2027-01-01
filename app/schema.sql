@@ -72,3 +72,28 @@ CREATE TABLE IF NOT EXISTS dead_letters (
 INSERT INTO accounts (id, balance_minor, currency) VALUES
     ('alice', 100000, 'INR'), ('bob', 0, 'INR'), ('aliya', 100000, 'INR'), ('barbie', 0, 'INR')
 ON CONFLICT DO NOTHING;
+
+-- Layer 5: approval and audit
+CREATE TABLE IF NOT EXISTS replay_requests (
+    id           BIGSERIAL   PRIMARY KEY,
+    payment_id   UUID        NOT NULL REFERENCES payments (id),
+    reason       TEXT        NOT NULL,
+    status       TEXT        NOT NULL DEFAULT 'WAITING',  -- WAITING, APPROVED, REJECTED
+    requested_by TEXT        NOT NULL,
+    decided_by   TEXT,
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+    decided_at   TIMESTAMPTZ
+);
+-- At most one waiting request per payment.
+CREATE UNIQUE INDEX IF NOT EXISTS replay_one_waiting ON replay_requests (payment_id)
+    WHERE status = 'WAITING';
+
+CREATE TABLE IF NOT EXISTS audit_log (
+    id        BIGSERIAL PRIMARY KEY,
+    at        TEXT      NOT NULL,  -- kept as text so the hash can be recomputed exactly
+    actor     TEXT      NOT NULL,
+    action    TEXT      NOT NULL,
+    details   JSONB     NOT NULL,
+    prev_hash TEXT      NOT NULL,
+    hash      TEXT      NOT NULL
+);

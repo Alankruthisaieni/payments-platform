@@ -9,7 +9,7 @@ fix from the team's runbooks. It only reads; a person does the fix.
 |---|---|
 | `app/agent.py` | LangGraph graph: check, model, tools |
 | LangChain | Gemini client and message types |
-| `app/mcp_server.py` | Six read-only tools, including `search_runbooks` |
+| `app/mcp_server.py` | Eight read-only tools, including `search_runbooks` |
 | `app/runbooks.py` | Embeds `runbooks/*.md` into PostgreSQL (pgvector) and holds the search query |
 
 ## Code versus prompt

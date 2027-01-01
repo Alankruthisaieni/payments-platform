@@ -16,7 +16,7 @@ BODY = {"order_id": "ORD-1", "payer_account": "alice", "payee_account": "bob",
 def make_event(client, pool, **changes) -> bytes:
     """Create a payment through the API and return the message the relay would publish."""
     body = {**BODY, "order_id": f"ORD-{uuid4()}", **changes}
-    headers = {"Idempotency-Key": str(uuid4()), "X-Client-Id": "shop-1"}
+    headers = {"Idempotency-Key": str(uuid4()), "X-API-Key": "test-shop1"}
     assert client.post("/payments", json=body, headers=headers).status_code == 201
     sent = []
     relay_once(pool, lambda topic, key, value: sent.append(json.dumps(value).encode()))

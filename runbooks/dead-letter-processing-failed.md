@@ -10,14 +10,9 @@ Severity: high (this payment will stay PENDING until someone acts)
 1. Read the error and fix its cause first (for example a missing table or a permission).
    In a local fault drill only: docker compose run --rm mcp python -m app.faults repair-ledger
 2. Check the payment is still PENDING.
-3. Get approval from a second person, then send the same event again:
-
-       docker compose exec postgres psql -U postgres -d payments
-
-       UPDATE outbox SET published_at = NULL
-       WHERE payload->'payment'->>'id' = 'PAYMENT-ID';
-
-   Expect "UPDATE 1". "UPDATE 0" means the ID did not match.
+3. An operator requests a replay: POST /replays with the payment_id and a reason.
+4. A different person with the approver role approves it: POST /replays/{id}/approve.
+   The API refuses if the payment is not PENDING or has no dead letter. Every step is audited.
 
 ## Verify
 - The payment becomes SUCCEEDED (with one debit and one credit entry) or REJECTED.
