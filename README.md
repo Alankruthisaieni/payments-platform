@@ -103,3 +103,21 @@ flowchart TD
 ```
 
 Summary: [docs/LAYER5-SUMMARY.md](docs/LAYER5-SUMMARY.md)
+
+### Layer 6: LLM gateway
+
+```mermaid
+flowchart TD
+    A[AI agent] --> B{"Daily limit left?"}
+    B -->|no| F["Answer without AI:<br/>checked status and runbooks"]
+    B -->|yes| M[Mask account names]
+    M --> P["Primary model<br/>retry with backoff"]
+    P -->|fails| S["Fallback model<br/>retry with backoff"]
+    P -->|ok| U[Unmask]
+    S -->|ok| U
+    S -->|fails| F
+    P -.-> L[("llm_calls")]
+    S -.-> L
+```
+
+Summary: [docs/LAYER6-SUMMARY.md](docs/LAYER6-SUMMARY.md)

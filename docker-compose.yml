@@ -67,6 +67,9 @@ services:
       KAFKA_BOOTSTRAP: kafka:9092
       GEMINI_API_KEY: ${GEMINI_API_KEY:-} # read from the .env file
       GEMINI_MODEL: ${GEMINI_MODEL:-}
+      GEMINI_FALLBACK_MODEL: ${GEMINI_FALLBACK_MODEL:-}
+      LLM_DAILY_LIMIT: ${LLM_DAILY_LIMIT:-}
+      LLM_DEBUG: ${LLM_DEBUG:-} # set to 1 to see the masked text sent to the model
       API_URL: http://api:8000
       AGENT_API_KEY: ${AGENT_API_KEY:-demo-agent} # operator role: can request, cannot approve
     depends_on:

@@ -17,7 +17,10 @@ from langgraph.prebuilt import tools_condition
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
+from app.gateway import Gateway, Masker, ModelUnavailable, known_accounts
+
 MODEL = os.getenv("GEMINI_MODEL") or "gemini-3.8-flash"
+FALLBACK_MODEL = os.getenv("GEMINI_FALLBACK_MODEL") or "gemini-3.8-flash"
 MAX_STEPS = 16  # stops a model that keeps calling tools
 
 SYSTEM = """You are the on-call assistant for a payments system.
@@ -49,6 +52,7 @@ Rules:
 - If you have the request_replay tool, the engineer asked for a replay request. First find the
   cause. Call it once, only if a processing failure explains the PENDING status and the cause
   is fixed. It only files a request: a human approver must still approve it.
+- Names like ACCOUNT_1 are masked account names. Use them exactly as written.
 Answer in simple English: cause, evidence, suggested next step."""
 
 
@@ -170,7 +174,11 @@ def build_graph(llm, session, tools: list):
 
     async def call_model(state: MessagesState):
         chosen = model_with_replay if replay_target(state["messages"][0].content) else model
-        reply = await chosen.ainvoke([SystemMessage(SYSTEM), *state["messages"]])
+        try:
+            reply = await chosen.ainvoke([SystemMessage(SYSTEM), *state["messages"]])
+        except ModelUnavailable as exc:  # no crash: say what is known and where to look
+            reply = AIMessage(f"The AI model is unavailable: {exc}. "
+                              "Please check the runbooks in the runbooks folder.")
         return {"messages": [reply]}
 
     async def call_tools(state: MessagesState):
@@ -232,7 +240,13 @@ def main(args: list[str]) -> None:
         raise SystemExit("GEMINI_API_KEY is not set. Add it to the .env file.")
     from langchain_google_genai import ChatGoogleGenerativeAI
 
-    print(asyncio.run(ask(ChatGoogleGenerativeAI(model=MODEL), " ".join(args))))
+    # max_retries=1 means one try: the gateway does the retrying.
+    models = [
+        (name, ChatGoogleGenerativeAI(model=name, max_retries=1, timeout=60))
+        for name in dict.fromkeys([MODEL, FALLBACK_MODEL])  # no duplicate if both are the same
+    ]
+    llm = Gateway(models, masker=Masker(known_accounts()))
+    print(asyncio.run(ask(llm, " ".join(args))))
 
 
 if __name__ == "__main__":

@@ -97,3 +97,12 @@ CREATE TABLE IF NOT EXISTS audit_log (
     prev_hash TEXT      NOT NULL,
     hash      TEXT      NOT NULL
 );
+
+-- Layer 6: one row per model call. The daily limit counts these.
+CREATE TABLE IF NOT EXISTS llm_calls (
+    id      BIGSERIAL   PRIMARY KEY,
+    at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    model   TEXT        NOT NULL,
+    outcome TEXT        NOT NULL,  -- ok, or error <status>
+    seconds REAL        NOT NULL
+);
